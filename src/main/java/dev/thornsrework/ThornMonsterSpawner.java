@@ -31,6 +31,8 @@ public final class ThornMonsterSpawner {
     private static final Item[] OVERLORD_ARMOR = {
             Items.IRON_BOOTS, Items.IRON_LEGGINGS, Items.IRON_CHESTPLATE, Items.IRON_HELMET
     };
+    /** Elite tiers stay dormant for the first 10 in-game days (24000 ticks per day). */
+    private static final long ELITE_SPAWN_DELAY_TICKS = 24_000L * 10L;
 
     private ThornMonsterSpawner() {
     }
@@ -43,6 +45,10 @@ public final class ThornMonsterSpawner {
         }
 
         ServerWorld world = access.toServerWorld();
+        if (world.getServer().getOverworld().getTime() < ELITE_SPAWN_DELAY_TICKS) {
+            return;
+        }
+
         Random random = access.getRandom();
         double beyond = DebugMode.beyondSpawnPercent() / 100.0;
         double overlord = DebugMode.overlordSpawnPercent() / 100.0;

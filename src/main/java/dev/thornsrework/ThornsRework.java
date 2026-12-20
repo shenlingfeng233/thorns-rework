@@ -3,12 +3,13 @@ package dev.thornsrework;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.resource.ResourceManagerHelper;
 import net.fabricmc.fabric.api.resource.ResourcePackActivationType;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.registry.Registries;
 import net.minecraft.registry.Registry;
-import net.minecraft.server.ServerTask;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
 import org.slf4j.Logger;
@@ -29,20 +30,17 @@ public final class ThornsRework implements ModInitializer {
                 Text.literal("Thorns Rework"), ResourcePackActivationType.ALWAYS_ENABLED)) {
             throw new IllegalStateException("Thorns Rework could not register its built-in data pack");
         }
+        PayloadTypeRegistry.playS2C().register(ConflictWarningPayload.ID, ConflictWarningPayload.CODEC);
+
         CommandRegistrationCallback.EVENT.register((dispatcher, registry, environment) -> DebugMode.register(dispatcher));
         ServerLifecycleEvents.SERVER_STARTING.register(server -> DebugMode.start(server.isDedicated()));
-        ServerLifecycleEvents.SERVER_STARTED.register(server -> ThornsConflict.verify(server.getResourceManager()));
+        ServerLifecycleEvents.SERVER_STARTED.register(ThornsConflict::onServerStarted);
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> ThornsConflict.onServerStopped());
         ServerLifecycleEvents.END_DATA_PACK_RELOAD.register((server, resources, success) -> {
-            if (!success) {
-                return;
-            }
-            try {
-                ThornsConflict.verify(resources);
-            } catch (ThornsConflict.Conflict conflict) {
-                // A completion callback is inside a future. Queue the fatal error on the server loop.
-                server.send(new ServerTask(server.getTicks(), () -> { throw conflict; }));
-                throw conflict;
+            if (success) {
+                ThornsConflict.onDataPackReload(server, resources);
             }
         });
+        ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> ThornsConflict.onPlayerJoin(handler.player));
     }
 }
